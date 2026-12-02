@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>긴급구조요청</title>
+<meta name="theme-color" content="#d32f2f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="긴급구조">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+  :root { --red:#d32f2f; --dark:#212121; --bg:#fafafa; --card:#fff; --muted:#666; --line:#e0e0e0; }
+  @media (prefers-color-scheme: dark) {
+    :root { --dark:#f0f0f0; --bg:#121212; --card:#1e1e1e; --muted:#aaa; --line:#333; }
+  }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; font-family:-apple-system, "Apple SD Gothic Neo", sans-serif; background:var(--bg); color:var(--dark);
+         padding:calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 32px); }
+  h1 { color:var(--red); font-size:26px; margin:6px 0 12px; }
+  .status { background:#ffebee; color:#212121; border-radius:12px; padding:12px; font-size:15px; line-height:1.45; white-space:pre-line; }
+  button, .btn { display:block; width:100%; border:0; border-radius:14px; color:#fff; font-size:19px; font-weight:700;
+         padding:18px 12px; margin-top:10px; text-align:center; text-decoration:none; font-family:inherit; }
+  .green { background:#2e7d32; } .gray { background:#757575; } .red { background:var(--red); }
+  .black { background:#212121; font-size:22px; padding:24px 12px; } .blue { background:#1565c0; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; margin-top:16px; }
+  label.t { display:block; font-weight:700; margin:12px 0 6px; }
+  input[type=tel], input[type=text] { width:100%; font-size:17px; padding:12px; border-radius:10px; border:1px solid var(--line);
+         background:var(--bg); color:var(--dark); margin-bottom:6px; }
+  .row { display:flex; gap:14px; flex-wrap:wrap; } .row label { font-size:16px; }
+  .opt { display:block; margin:6px 0; font-size:16px; }
+  .help { color:var(--muted); font-size:14px; line-height:1.55; }
+  .rec { display:flex; align-items:center; gap:8px; padding:8px 0; border-bottom:1px solid var(--line); font-size:14px; }
+  .rec span { flex:1; word-break:break-all; } .rec button { width:auto; margin:0; padding:8px 10px; font-size:14px; }
+  #emergency { display:none; position:fixed; inset:0; background:var(--red); z-index:10; padding:calc(env(safe-area-inset-top) + 16px) 16px 24px; overflow:auto; }
+  #emergency h2 { color:#fff; font-size:30px; text-align:center; margin:10px 0; }
+  #emergency .info { color:#fff; text-align:center; font-size:15px; white-space:pre-line; }
+  #emergency .btn { background:#fff; color:var(--red); font-size:22px; }
+  #emergency .black { background:#212121; color:#fff; }
+  .blink { animation: b 0.6s infinite alternate; } @keyframes b { from { opacity:1 } to { opacity:.4 } }
+</style>
+</head>
+<body>
+<h1>🚨 긴급구조요청</h1>
+<div class="status" id="status">감시가 꺼져 있습니다. 아래 '흔들기 감시 시작'을 누르세요.</div>
+
+<button id="monitorBtn" class="green">흔들기 감시 시작</button>
+<button id="sosBtn" class="red">지금 바로 비상 발동</button>
+
+<div class="card">
+  <label class="t">보호자 휴대전화 번호 (1번은 전화 수신)</label>
+  <input type="tel" id="p1" placeholder="1번 번호 예) 010-1234-5678">
+  <input type="tel" id="p2" placeholder="2번 번호 (선택)">
+  <input type="tel" id="p3" placeholder="3번 번호 (선택)">
+
+  <label class="t">비상 전화 받을 곳</label>
+  <label class="opt"><input type="radio" name="callTarget" value="0" checked> 보호자 1번 번호</label>
+  <label class="opt"><input type="radio" name="callTarget" value="1"> 112</label>
+  <label class="opt"><input type="checkbox" id="sms112"> 112에도 문자 신고 보내기</label>
+
+  <label class="t">흔든 뒤 자동으로 먼저 열 것</label>
+  <label class="opt"><input type="radio" name="auto" value="call" checked> 전화 (통화 확인 창이 뜸)</label>
+  <label class="opt"><input type="radio" name="auto" value="sms"> 문자 (위치가 담긴 문자 창이 열림)</label>
+  <label class="opt"><input type="radio" name="auto" value="none"> 없음 (버튼만 표시)</label>
+
+  <label class="t">보낼 문자 내용</label>
+  <input type="text" id="msg" placeholder="위급함, 구해주세요!">
+
+  <label class="t">흔들기 민감도</label>
+  <div class="row">
+    <label><input type="radio" name="sens" value="0"> 둔감</label>
+    <label><input type="radio" name="sens" value="1" checked> 보통</label>
+    <label><input type="radio" name="sens" value="2"> 민감</label>
+  </div>
+  <label class="opt"><input type="checkbox" id="test"> 테스트 모드 (전화·문자 창을 열지 않음)</label>
+  <button id="saveBtn" class="blue">설정 저장</button>
+</div>
+
+<div class="card">
+  <label class="t" style="margin-top:0">저장된 녹음</label>
+  <div id="recList" class="help">아직 녹음이 없습니다.</div>
+</div>
+
+<div class="card help">
+  <b>아이폰에서 쓰는 법</b><br>
+  1) Safari에서 이 페이지를 열고 공유 버튼 → <b>홈 화면에 추가</b><br>
+  2) 홈 화면 아이콘으로 실행 → 번호 입력 → <b>설정 저장</b><br>
+  3) <b>흔들기 감시 시작</b>을 누르고 동작·위치·마이크 권한을 허용<br>
+  4) 위급할 때 휴대전화를 2초 안에 4번 이상 세게 흔들면 사이렌과 녹음이 시작되고, 전화/문자 창이 열립니다.<br>
+  5) <b>중지 · 녹음 저장</b>을 누르면 녹음이 저장되고 '공유 → 파일에 저장'으로 보관할 수 있습니다.<br><br>
+  <b>아이폰 제약 (Apple 정책)</b><br>
+  · 웹앱은 전화와 문자를 <b>자동 발송할 수 없습니다.</b> 통화 확인·문자 전송 버튼을 한 번 눌러야 합니다.<br>
+  · 이 앱이 <b>화면에 켜져 있을 때만</b> 흔들기를 감지합니다. 화면이 잠기거나 다른 앱으로 가면 멈춥니다. (설정 → 디스플레이 및 밝기 → 자동 잠금 '안 함' 권장)<br>
+  · 사이렌 음량은 웹앱이 올릴 수 없으니 <b>볼륨 버튼을 최대로</b> 해 두세요. 녹음 중에는 일부 기종에서 사이렌 소리가 작아질 수 있습니다.<br>
+  · 아이폰 자체 기능 <b>긴급 구조 요청(SOS)</b>도 함께 켜 두세요: 측면 버튼을 5번 빠르게 누르면 112 자동 연결 + 긴급 연락처로 위치 문자 전송. (설정 → 긴급 구조 요청)<br>
+  · 112 허위·장난 신고는 처벌 대상입니다. 처음에는 테스트 모드로 시험하세요.
+</div>
+
+<div id="emergency">
+  <h2 class="blink">🚨 비상 발동</h2>
+  <div class="info" id="emInfo">위치 확인 중...</div>
+  <a id="callLink" class="btn" href="#">📞 전화 걸기</a>
+  <a id="smsLink" class="btn" href="#">💬 위치 문자 보내기</a>
+  <button id="stopBtn" class="black">■ 중지 · 녹음 저장</button>
+</div>
+
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const DEFAULT_MSG = '위급함, 구해주세요!';
+const KEY = 'sos_settings_v1';
+
+// ------------------------------------------------------------------ 설정
+function loadSettings() {
+  let s = {};
+  try { s = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) {}
+  return Object.assign({ p1:'', p2:'', p3:'', callTarget:'0', sms112:false, auto:'call', msg:DEFAULT_MSG, sens:'1', test:false }, s);
+}
+let S = loadSettings();
+function fillForm() {
+  $('p1').value = S.p1; $('p2').value = S.p2; $('p3').value = S.p3;
+  $('msg').value = S.msg; $('sms112').checked = S.sms112; $('test').checked = S.test;
+  document.querySelector(`input[name=callTarget][value="${S.callTarget}"]`).checked = true;
+  document.querySelector(`input[name=auto][value="${S.auto}"]`).checked = true;
+  document.querySelector(`input[name=sens][value="${S.sens}"]`).checked = true;
+}
+function readForm() {
+  S = {
+    p1:$('p1').value.trim(), p2:$('p2').value.trim(), p3:$('p3').value.trim(),
+    msg:$('msg').value.trim() || DEFAULT_MSG, sms112:$('sms112').checked, test:$('test').checked,
+    callTarget:document.querySelector('input[name=callTarget]:checked').value,
+    auto:document.querySelector('input[name=auto]:checked').value,
+    sens:document.querySelector('input[name=sens]:checked').value,
+  };
+  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
+}
+const clean = (n) => (n || '').replace(/[^0-9+]/g, '');
+function contacts() {
+  const out = [];
+  [S.p1, S.p2, S.p3].map(clean).forEach((n) => { if (n.length >= 3 && !out.includes(n)) out.push(n); });
+  return out;
+}
+const callNumber = () => (S.callTarget === '1' || contacts().length === 0) ? '112' : contacts()[0];
+function smsNumbers() { const l = contacts(); if (S.sms112 && !l.includes('112')) l.push('112'); return l; }
+const threshold = () => ({ '0':3.3, '1':2.7, '2':2.2 })[S.sens] || 2.7;
+
+function setStatus(t) { $('status').textContent = t; }
+
+// ------------------------------------------------------------------ 사이렌 (직접 합성한 WAV, 무음 스위치 영향 없음)
+function makeSirenWav() {
+  const rate = 22050, secs = 8, n = rate * secs;
+  const buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+  const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  w(36, 'data'); v.setUint32(40, n * 2, true);
+  let phase = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / rate; let f;
+    if (t < 5) f = 650 + 850 * Math.sin(Math.PI * t / 5);                       // 웨일
+    else { const p = ((t - 5) % 0.25) / 0.25; f = 750 + 750 * (p < 0.5 ? p * 2 : (1 - p) * 2); } // 옐프
+    phase += 2 * Math.PI * f / rate; if (phase > 2 * Math.PI) phase -= 2 * Math.PI;
+    let s = Math.sin(phase) * 2.2 + 0.25 * Math.sin(3 * phase);
+    s = Math.max(-1, Math.min(1, s));
+    v.setInt16(44 + i * 2, s * 32000, true);
+  }
+  return URL.createObjectURL(new Blob([buf], { type:'audio/wav' }));
+}
+const siren = new Audio();
+siren.loop = true;
+siren.src = makeSirenWav();
+siren.setAttribute('playsinline', '');
+async function unlockAudio() {
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+  try { siren.muted = true; await siren.play(); siren.pause(); siren.currentTime = 0; } catch (e) {}
+  siren.muted = false;
+}
+function sirenOn() { siren.muted = false; siren.volume = 1; siren.currentTime = 0; siren.play().catch(() => {}); }
+function sirenOff() { siren.pause(); siren.currentTime = 0; }
+
+// ------------------------------------------------------------------ 위치
+let lastFix = null, watchId = null;
+function startWatch() {
+  if (!navigator.geolocation || watchId !== null) return;
+  watchId = navigator.geolocation.watchPosition((p) => { lastFix = p; }, () => {},
+    { enableHighAccuracy:true, maximumAge:30000, timeout:20000 });
+}
+function freshFix(ms) {
+  return new Promise((resolve) => {
+    if (!navigator.geolocation) return resolve(lastFix);
+    let done = false;
+    const finish = (p) => { if (!done) { done = true; if (p) lastFix = p; resolve(p || lastFix); } };
+    setTimeout(() => finish(null), ms);
+    navigator.geolocation.getCurrentPosition(finish, () => finish(null), { enableHighAccuracy:true, maximumAge:15000, timeout:ms });
+  });
+}
+function describe(p) {
+  if (!p) return '위치: 확인 실패(위치 권한·GPS 확인 필요)';
+  const c = p.coords, d = new Date(p.timestamp);
+  const hh = String(d.getHours()).padStart(2, '0'), mm = String(d.getMinutes()).padStart(2, '0');
+  return `위치 (${hh}:${mm} 오차 약 ${Math.round(c.accuracy)}m)\nhttps://maps.google.com/?q=${c.latitude.toFixed(6)},${c.longitude.toFixed(6)}`;
+}
+
+// ------------------------------------------------------------------ 녹음 (IndexedDB 보관)
+let micStream = null, recorder = null, chunks = [], recMime = '';
+async function ensureMic() {
+  if (micStream && micStream.active) return true;
+  try { micStream = await navigator.mediaDevices.getUserMedia({ audio:true }); return true; }
+  catch (e) { micStream = null; return false; }
+}
+async function startRecording() {
+  if (!(await ensureMic()) || typeof MediaRecorder === 'undefined') return false;
+  recMime = ['audio/mp4', 'audio/webm', ''].find((t) => t === '' || MediaRecorder.isTypeSupported(t));
+  try {
+    recorder = recMime ? new MediaRecorder(micStream, { mimeType:recMime }) : new MediaRecorder(micStream);
+  } catch (e) { return false; }
+  chunks = [];
+  recorder.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+  recorder.start(1000);
+  return true;
+}
+function stopRecording() {
+  return new Promise((resolve) => {
+    if (!recorder || recorder.state === 'inactive') return resolve(null);
+    recorder.onstop = () => {
+      const type = recorder.mimeType || recMime || 'audio/mp4';
+      const blob = new Blob(chunks, { type });
+      recorder = null; chunks = [];
+      resolve(blob.size ? blob : null);
+    };
+    recorder.stop();
+  });
+}
+function db() {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open('sos-recordings', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('recs', { keyPath:'id', autoIncrement:true });
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+}
+async function saveRec(blob) {
+  const d = new Date(), pad = (x) => String(x).padStart(2, '0');
+  const ext = blob.type.includes('webm') ? 'webm' : 'm4a';
+  const name = `긴급녹음_${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}.${ext}`;
+  const conn = await db();
+  await new Promise((res, rej) => { const tx = conn.transaction('recs', 'readwrite'); tx.objectStore('recs').add({ name, blob, time:Date.now() }); tx.oncomplete = res; tx.onerror = () => rej(tx.error); });
+  return name;
+}
+async function listRecs() {
+  const conn = await db();
+  return new Promise((res) => { const r = conn.transaction('recs').objectStore('recs').getAll(); r.onsuccess = () => res(r.result.reverse()); r.onerror = () => res([]); });
+}
+async function deleteRec(id) {
+  const conn = await db();
+  await new Promise((res) => { const tx = conn.transaction('recs', 'readwrite'); tx.objectStore('recs').delete(id); tx.oncomplete = res; });
+}
+let playing = null;
+async function renderRecs() {
+  const list = $('recList');
+  let recs = [];
+  try { recs = await listRecs(); } catch (e) {}
+  if (!recs.length) { list.textContent = '아직 녹음이 없습니다.'; return; }
+  list.textContent = '';
+  recs.slice(0, 30).forEach((r) => {
+    const row = document.createElement('div'); row.className = 'rec';
+    const name = document.createElement('span'); name.textContent = r.name;
+    const play = document.createElement('button'); play.className = 'blue'; play.textContent = '재생';
+    play.onclick = () => {
+      if (playing) { playing.pause(); playing = null; return; }
+      playing = new Audio(URL.createObjectURL(r.blob)); playing.onended = () => { playing = null; }; playing.play();
+    };
+    const share = document.createElement('button'); share.className = 'green'; share.textContent = '저장/공유';
+    share.onclick = async () => {
+      const file = new File([r.blob], r.name, { type:r.blob.type });
+      if (navigator.canShare && navigator.canShare({ files:[file] })) {
+        try { await navigator.share({ files:[file], title:r.name }); } catch (e) {}
+      } else {
+        const a = document.createElement('a'); a.href = URL.createObjectURL(r.blob); a.download = r.name; a.click();
+      }
+    };
+    const del = document.createElement('button'); del.className = 'gray'; del.textContent = '삭제';
+    del.onclick = async () => { if (confirm('이 녹음을 삭제할까요?')) { await deleteRec(r.id); renderRecs(); } };
+    row.append(name, play, share, del); list.appendChild(row);
+  });
+}
+
+// ------------------------------------------------------------------ 흔들기 감지
+let monitoring = false, peaks = [], lastPeak = 0, active = false, wakeLock = null;
+function onMotion(e) {
+  const a = e.accelerationIncludingGravity; if (!a || a.x === null) return;
+  const g = Math.sqrt(a.x * a.x + a.y * a.y + a.z * a.z) / 9.81;
+  if (g < threshold()) return;
+  const now = Date.now();
+  if (now - lastPeak < 120) return;
+  lastPeak = now;
+  peaks = peaks.filter((t) => now - t <= 2000); peaks.push(now);
+  if (peaks.length >= 4 && !active) { peaks = []; trigger(); }
+}
+async function keepAwake() {
+  try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {}
+}
+async function startMonitoring() {
+  readForm();
+  if (contacts().length === 0 && S.callTarget === '0') { alert('보호자 번호를 입력하거나 전화 받을 곳을 112로 선택하세요.'); return; }
+  // iOS 13+ 는 버튼을 누를 때 동작 센서 권한을 요청해야 함
+  if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+    try {
+      const r = await DeviceMotionEvent.requestPermission();
+      if (r !== 'granted') { setStatus('동작 및 방향 권한이 거부되었습니다. Safari 설정에서 허용 후 다시 시도하세요.'); return; }
+    } catch (e) { setStatus('동작 센서 권한을 요청할 수 없습니다: ' + e.message); return; }
+  }
+  await unlockAudio();
+  startWatch();
+  const micOk = await ensureMic();
+  window.addEventListener('devicemotion', onMotion);
+  monitoring = true;
+  await keepAwake();
+  $('monitorBtn').textContent = '흔들기 감시 끄기'; $('monitorBtn').className = 'gray';
+  setStatus('흔들기 감시 중입니다. 이 화면을 켜 둔 채로 두세요.\n위급할 때 휴대전화를 세게 여러 번 흔드세요.' + (micOk ? '' : '\n(마이크 권한이 없어 녹음은 되지 않습니다)'));
+}
+function stopMonitoring() {
+  window.removeEventListener('devicemotion', onMotion);
+  monitoring = false;
+  if (watchId !== null) { navigator.geolocation.clearWatch(watchId); watchId = null; }
+  if (micStream) { micStream.getTracks().forEach((t) => t.stop()); micStream = null; }
+  if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
+  $('monitorBtn').textContent = '흔들기 감시 시작'; $('monitorBtn').className = 'green';
+  setStatus('감시가 꺼져 있습니다.');
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && monitoring) keepAwake(); });
+
+// ------------------------------------------------------------------ 비상 발동
+function smsHref(body) {
+  const nums = smsNumbers();
+  return 'sms:' + nums.join(',') + '&body=' + encodeURIComponent(body);
+}
+async function trigger() {
+  if (active) return;
+  active = true;
+  readForm();
+  if (navigator.vibrate) navigator.vibrate([400, 150, 400]);
+  sirenOn();
+  const recOk = await startRecording();
+
+  const num = callNumber();
+  $('callLink').href = 'tel:' + num;
+  $('callLink').textContent = '📞 ' + num + ' 전화 걸기';
+  $('emergency').style.display = 'block';
+
+  let body = S.msg + '\n' + describe(lastFix);
+  $('smsLink').href = smsHref(body);
+  $('smsLink').style.display = smsNumbers().length ? 'block' : 'none';
+  $('emInfo').textContent = (recOk ? '사이렌 · 녹음 중' : '사이렌 중 (녹음 실패: 마이크 권한 확인)') + '\n위치 확인 중...';
+
+  let testNote = '';
+  const go = (href) => { if (S.test) { testNote = '\n[테스트 모드] 전화·문자 창은 열지 않았습니다'; $('emInfo').textContent += testNote; } else { location.href = href; } };
+  if (S.auto === 'call') go('tel:' + num);
+
+  const p = await freshFix(8000);
+  body = S.msg + '\n' + describe(p);
+  $('smsLink').href = smsHref(body);
+  $('emInfo').textContent = (recOk ? '사이렌 · 녹음 중' : '사이렌 중 (녹음 실패)') + '\n' + describe(p).split('\n')[0] + testNote;
+  if (S.auto === 'sms' && smsNumbers().length) go(smsHref(body));
+}
+async function stopAlarm() {
+  sirenOff();
+  const blob = await stopRecording();
+  $('emergency').style.display = 'none';
+  active = false;
+  if (blob) {
+    const name = await saveRec(blob).catch(() => null);
+    setStatus(name ? `녹음이 저장되었습니다: ${name}\n아래 목록의 '저장/공유' → '파일에 저장'으로 보관하세요.` : '녹음 저장에 실패했습니다.');
+  } else {
+    setStatus(monitoring ? '사이렌을 멈췄습니다. 감시는 계속됩니다.' : '사이렌을 멈췄습니다.');
+  }
+  renderRecs();
+}
+
+// ------------------------------------------------------------------ 버튼
+$('monitorBtn').onclick = () => (monitoring ? stopMonitoring() : startMonitoring());
+$('sosBtn').onclick = async () => { readForm(); await unlockAudio(); trigger(); };
+$('stopBtn').onclick = stopAlarm;
+$('saveBtn').onclick = () => { readForm(); setStatus('설정을 저장했습니다.' + (monitoring ? '\n흔들기 감시 중입니다.' : '')); };
+
+fillForm();
+renderRecs();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
